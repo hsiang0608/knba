@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>財富自由：多人連線終極實戰版</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+    <style>
+        body { font-family: 'Microsoft JhengHei', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #1a237e; margin-bottom: 5px; }
+        .status-header { text-align: center; font-size: 18px; font-weight: bold; color: #555; margin-bottom: 20px; }
+
+        /* --- 登入畫面 --- */
+        #login-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 60vh; }
+        .login-box { background: #fff; padding: 40px; border-radius: 15px; border: 1px solid #ddd; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .login-box input { display: block; width: 250px; padding: 12px; margin: 15px auto; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; }
+
+        /* --- 遊戲主畫面佈局 --- */
+        #game-screen { display: none; grid-template-columns: 3fr 1fr; gap: 20px; }
+        @media (max-width: 900px) { #game-screen { grid-template-columns: 1fr; } }
+
+        /* --- 排行榜 --- */
+        .leaderboard { background: #2c3e50; color: white; padding: 20px; border-radius: 10px; height: fit-content; }
+        .rank-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #34495e; font-size: 14px; }
+        .rank-item.is-me { background: #e74c3c; border-radius: 5px; font-weight: bold; }
+
+        /* --- 儀表板 --- */
+        .dashboard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px; }
+        .card { background: #fff; padding: 15px; border-radius: 10px; text-align: center; border: 1px solid #ddd; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .card h3 { margin: 0 0 8px 0; font-size: 14px; color: #777; }
+        .card .value { font-size: 20px; font-weight: bold; color: #1a237e; }
+        .card.ins { border-top: 5px solid #ff9800; }
+        .card.total { background: #fff8e1; border-top: 5px solid #fbc02d; }
+        .card .value.secret { color: #f57c00; font-size: 24px; letter-spacing: 2px; }
+
+        /* --- K線圖 --- */
+        .chart-box { background: #121212; padding: 15px; border-radius: 10px; margin-bottom: 25px; }
+        .chart-header { display: flex; justify-content: space-between; color: white; margin-bottom: 10px; font-size: 14px; }
+
+        /* --- 互動區域樣式 --- */
+        .panel { padding: 20px; border-radius: 10px; margin-bottom: 20px; display: none; }
+        .btn-main { border: none; padding: 12px 20px; font-size: 16px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; transition: 0.3s; margin-top: 15px; color: white; }
+
+        /* 階段一：分配 */
+        #alloc-panel { display: block; background: #e8f5e9; border-left: 6px solid #4caf50; }
+        .input-row { display: flex; align-items: center; gap: 15px; margin-bottom: 15px; flex-wrap: wrap; }
+        input[type="number"] { padding: 8px; width: 110px; border-radius: 4px; border: 1px solid #ccc; font-weight: bold; }
+        .ins-box { background: white; padding: 10px; border-radius: 6px; border: 1px solid #ff9800; display: flex; align-items: center; gap: 10px; }
+        
+        /* 階段二：調度與骰子 */
+        #dice-panel { background: #fff3e0; border-left: 6px solid #ff9800; text-align: center; }
+        .liquidation-box { background: white; padding: 15px; border-radius: 8px; border: 1px dashed #e65100; margin-bottom: 15px; text-align: left; }
+        .dice-icon { font-size: 60px; margin: 10px 0; color: #e65100; }
+
+        /* 階段三：記帳 */
+        #verify-panel { background: #e3f2fd; border-left: 6px solid #2196f3; }
+        .ledger { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px dashed #2196f3; }
+        .ledger-line { display: flex; justify-content: space-between; margin: 8px 0; font-size: 16px; border-bottom: 1px solid #f0f0f0; padding-bottom: 4px; }
+        .verify-input-box { text-align: center; padding: 10px; }
+        .verify-input-box input { font-size: 22px; width: 180px; text-align: center; border: 2px solid #2196f3; }
+
+        /* 總結表格 */
+        .summary-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        .summary-table th, .summary-table td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        .summary-table th { background-color: #f5f5f5; color: #333; font-weight: bold; }
+        .summary-table .highlight-total { color: #1a237e; font-weight: bold; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🚀 財富自由：終極多人連線版</h1>
+
+    <div id="login-screen">
+        <div class="login-box">
+            <h2 style="color:#1a237e;">進入連線市場</h2>
+            <input type="text" id="room-id" placeholder="房間名稱 (如:康寧企管)" value="康寧企管">
+            <input type="text" id="player-name" placeholder="您的學校名稱+班級+姓名">
+            <button class="btn-main" style="background:#1a237e;" onclick="joinGame()">開始連線遊戲</button>
+        </div>
+    </div>
+
+    <div id="game-screen">
+        <div class="left-panel">
+            <div class="status-header" id="month-label">1月 (第 1 回合)</div>
+
+            <div class="dashboard">
+                <div class="card"><h3>手頭現金</h3><div class="value" id="ui-cash">$20,000</div></div>
+                <div class="card"><h3>銀行存款</h3><div class="value" id="ui-bank">$0</div></div>
+                <div class="card"><h3>台積電持股</h3><div class="value" id="ui-shares">0 股</div><div style="font-size:11px; color:#e91e63;">現價: $<span id="ui-price">1000</span></div></div>
+                <div class="card ins"><h3>意外險狀態</h3><div class="value" id="ui-ins" style="color:#ff9800;">未投保</div></div>
+            </div>
+
+            <div class="dashboard" style="grid-template-columns: 1fr;">
+                <div class="card total"><h3>月底總資產結算</h3><div class="value secret" id="ui-total">??????</div></div>
+            </div>
+
+            <div class="chart-box">
+                <div class="chart-header"><span>📈 台積電 (2330) 走勢</span><span id="ui-rate">利率: 2%</span></div>
+                <div id="kline-chart"></div>
+            </div>
+
+            <div class="panel" id="alloc-panel">
+                <p><strong>Step 1: 資金分配</strong> (已領取本月薪水 $20,000)</p>
+                <div class="input-row">
+                    <label>存定存: $</label><input type="number" id="in-bank" value="0" min="0" step="1000">
+                    <label>買股票:</label><input type="number" id="in-stock" value="0" min="0" step="1"> 股
+                </div>
+                <div class="ins-box" id="ins-buy-box">
+                    <input type="checkbox" id="in-ins" style="transform: scale(1.5);">
+                    <label for="in-ins"><strong>加購「意外醫療險」($10,000)</strong>：防範意外風險。</label>
+                </div>
+                <button class="btn-main" style="background:#4caf50;" onclick="startPhase2()">確認分配並揭曉事件</button>
+            </div>
+
+            <div class="panel" id="dice-panel">
+                <p style="text-align:left;"><strong>Step 2: 資金調度與開銷</strong></p>
+                
+                <div class="liquidation-box">
+                    <h4 style="margin-top:0; color:#e65100;">💡 資金調度區 (若現金不足，可變現或提款)</h4>
+                    <div class="input-row" style="margin-bottom:10px;">
+                        <label>🏧 銀行提款：$</label>
+                        <input type="number" id="in-withdraw" value="0" min="0" step="1000">
+                        <button class="btn-main" style="background:#f39c12; width:auto; margin-top:0; padding:8px 15px;" onclick="withdrawBank()">確認提款 (手續費 $10)</button>
+                    </div>
+                    <div class="input-row" style="margin-bottom:0;">
+                        <label>📉 賣出股票：</label>
+                        <input type="number" id="in-sell" value="0" min="0" step="1"> 股
+                        <button class="btn-main" style="background:#e91e63; width:auto; margin-top:0; padding:8px 15px;" onclick="sellStock()">確認賣出 (手續費 $20)</button>
+                    </div>
+                </div>
+
+                <p style="color:#777;">本月骰子倍率：<span id="ui-mult" style="font-weight:bold; color:#e65100;">100</span> 倍</p>
+                <div class="dice-icon" id="ui-dice">🎲</div>
+                <button class="btn-main" style="background:#ff9800;" id="btn-roll" onclick="rollDice()">擲骰子決定本月花費</button>
+                <div id="dice-res" style="font-size: 20px; font-weight: bold; color: #e65100; margin-top: 15px;"></div>
+            </div>
+
+            <div class="panel" id="verify-panel">
+                <p><strong>Step 3: 記帳驗算</strong> (算出正確總資產才能繼續！)</p>
+                <div class="ledger">
+                    <div class="ledger-line"><span>期末現金結餘：</span><strong id="led-cash"></strong></div>
+                    <div class="ledger-line"><span>存款本息總計：</span><strong id="led-bank"></strong></div>
+                    <div class="ledger-line"><span>目前股票持股：</span><strong id="led-shares"></strong></div>
+                    <div class="ledger-line"><span>最新股票市價：</span><strong id="led-price"></strong></div>
+                    <p style="font-size:12px; color:#666; text-align:right;">公式：現金 + 存款 + (持股 × 股價)</p>
+                </div>
+                <div class="verify-input-box">
+                    <label>請輸入總資產：$</label>
+                    <input type="number" id="in-verify" placeholder="手算一下">
+                    <button class="btn-main" style="background:#2196f3;" id="btn-check" onclick="verifyLedger()">送出驗算上傳成績</button>
+                    <button class="btn-main" style="background:#43a047; display:none;" id="btn-next" onclick="nextRound()">計算正確！進入下個月</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="leaderboard">
+            <h3 style="text-align:center; color:#f1c40f; margin-top:0; border-bottom:1px solid #34495e; padding-bottom:10px;">🏆 財富排行榜</h3>
+            <div id="room-display" style="text-align:center; font-size:12px; color:#bdc3c7; margin-bottom:15px;"></div>
+            <div id="rank-list">載入中...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // === 1. Google 試算表 API 設定 ===
+    // ==========================================
+    // 請確認這裡是您最新的 Web App URL
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyn4JMvvwfmW2xtSCuOqaFYBCsJIJjDY5xWUyzy1U4Pqbqh05aRTlbwuqmt871x39aqGQ/exec";
+
+    async function syncData() {
+        try {
+            // 加入 month 參數
+            let url = `${SCRIPT_URL}?action=save&room=${state.room}&name=${state.name}&total=${state.total}&month=${state.round}`;
+            await fetch(url);
+        } catch (error) {
+            console.error("同步失敗", error);
+        }
+    }
+
+    function listenRank() {
+        setInterval(async () => {
+            try {
+                let url = `${SCRIPT_URL}?action=get&room=${state.room}`;
+                let response = await fetch(url);
+                let list = await response.json();
+                
+                let html = "";
+                list.forEach((p, index) => {
+                    const isMe = p.name === state.name ? 'is-me' : '';
+                    const monthDisplay = p.month ? `<span style="color:#f39c12; font-size:12px; margin-left:8px;">(第${p.month}月)</span>` : '';
+                    
+                    html += `
+                    <div class="rank-item ${isMe}">
+                        <span>${index + 1}. ${p.name} ${monthDisplay}</span>
+                        <span>$${p.total.toLocaleString()}</span>
+                    </div>`;
+                });
+                document.getElementById('rank-list').innerHTML = html;
+            } catch (error) {
+                console.log("讀取排行榜中...");
+            }
+        }, 3000); 
+    }
+
+    async function joinGame() {
+        state.room = document.getElementById('room-id').value.trim();
+        state.name = document.getElementById('player-name').value.trim();
+        if(!state.room || !state.name) return Swal.fire('錯誤', '請輸入房間號碼與姓名！', 'error');
+
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'grid';
+        document.getElementById('room-display').innerText = `目前房間：${state.room}`;
+        
+        chart.render();
+        updateUI();
+        
+        document.getElementById('rank-list').innerHTML = "連線讀取中...";
+        listenRank(); 
+        await syncData(); 
+    }
+
+    // ==========================================
+    // === 2. 遊戲資料設定 ===
+    // ==========================================
+    const gameRounds = [
+        { m: 1, title: "1月", desc: "🎉 收到紅包 $5,000！<br>📈 台積電漲停 (+10%)！", cash: 5000, stock: 1.1, rate: 0.02, div: 0, mult: 100 },
+        { m: 2, title: "2月", desc: "🧣 買外套 -$800。<br>💰 台積電發放股利 (每股配 $50)！", cash: -800, stock: 1.0, rate: 0.02, div: 50, mult: 100 },
+        { m: 3, title: "3月", desc: "🧾 中獎 +$200！<br>📉 景氣低迷，降息至 1%。", cash: 200, stock: 0.95, rate: 0.01, div: 0, mult: 200 },
+        { m: 4, title: "4月", desc: "🚑 意外受傷事件！", cash: -20000, stock: 0.9, rate: 0.01, div: 0, mult: 200 },
+        { m: 5, title: "5月", desc: "💝 母親節 -$500。<br>📈 520慶祝行情，上漲 1%。", cash: -500, stock: 1.01, rate: 0.01, div: 0, mult: 500 }
+    ];
+
+    let state = {
+        room: "", name: "", round: 1, cash: 20000, bank: 0, shares: 0, price: 1000, rate: 0.02,
+        hasIns: false, correctAssets: 0, total: 20000, history: []
+    };
+
+    let klineData = [{ x: '起點', y: [960, 1040, 960, 1000] }];
+    var chart = new ApexCharts(document.querySelector("#kline-chart"), {
+        series: [{ data: klineData }],
+        chart: { type: 'candlestick', height: 250, background: '#121212', toolbar: { show: false } },
+        theme: { mode: 'dark' },
+        plotOptions: { candlestick: { colors: { upward: '#f44336', downward: '#4caf50' } } }
+    });
+
+    // ==========================================
+    // === 3. 遊戲核心邏輯 ===
+    // ==========================================
+    function updateUI(hideTotal = true) {
+        document.getElementById('ui-cash').innerText = `$${Math.round(state.cash).toLocaleString()}`;
+        document.getElementById('ui-bank').innerText = `$${Math.round(state.bank).toLocaleString()}`;
+        document.getElementById('ui-shares').innerText = `${state.shares} 股`;
+        document.getElementById('ui-price').innerText = Math.round(state.price);
+        document.getElementById('ui-rate').innerText = `利率: ${(state.rate * 100).toFixed(0)}%`;
+        document.getElementById('ui-ins').innerText = state.hasIns ? "✅ 已投保" : "未投保";
+        document.getElementById('month-label').innerText = `${state.round}月 (第 ${state.round} 回合)`;
+        
+        if (hideTotal) {
+            document.getElementById('ui-total').innerText = "??????";
+            document.getElementById('ui-total').classList.add('secret');
+        }
+        
+        // 4月份禁止臨時買保險，強迫面對風險
+        if (state.hasIns || state.round === 4) {
+            document.getElementById('ins-buy-box').style.display = 'none';
+        } else {
+            document.getElementById('ins-buy-box').style.display = 'flex';
+        }
+
+        if (state.round <= 5) document.getElementById('ui-mult').innerText = gameRounds[state.round-1].mult;
+    }
+
+    async function startPhase2() {
+        const inBank = parseInt(document.getElementById('in-bank').value) || 0;
+        const inStock = parseInt(document.getElementById('in-stock').value) || 0;
+        const buyIns = document.getElementById('in-ins').checked;
+        
+        let cost = inBank + (inStock * state.price) + (buyIns ? 10000 : 0);
+
+        if (state.cash < cost) return Swal.fire('餘額不足', '請調整投資金額或解除銀行定存。', 'error');
+
+        // 1. 先扣除分配的款項，算出「事件發生前的現金餘額」
+        state.cash -= cost;
+        state.bank += inBank;
+        state.shares += inStock;
+        if (buyIns) state.hasIns = true;
+
+        // 2. 讀取當月事件
+        const data = gameRounds[state.round - 1];
+        let eventText = data.desc;
+        let eventCashChange = 0;
+
+        // 處理 4 月份保險理賠邏輯
+        if (state.round === 4) {
+            if (state.hasIns) {
+                eventText = "🚑 發生意外受傷！但因您有買保險，<br><b style='color:#4caf50;'>$20,000 醫療費全額理賠！</b>";
+                eventCashChange = 0; 
+            } else {
+                eventText = "🚑 發生意外受傷！您沒有保險，<br><b style='color:#f44336;'>支付醫療費 -$20,000！</b>";
+                eventCashChange = data.cash; 
+            }
+        } else {
+            eventCashChange = data.cash; 
+        }
+
+        // 計算股利 (如果有配息的話)
+        let dividend = 0;
+        if (data.div > 0) dividend = (state.shares * data.div);
+        
+        // 3. 電腦事先算好「正確的目標現金」作為解答
+        const correctCashAfterEvent = state.cash + eventCashChange + dividend;
+
+        let hintText = `(提示：目前手頭現金 $${state.cash}`;
+        if (eventCashChange > 0) hintText += ` + 事件收入 $${eventCashChange}`;
+        else if (eventCashChange < 0) hintText += ` - 事件支出 $${Math.abs(eventCashChange)}`;
+        if (dividend > 0) hintText += ` + 股利收入 $${dividend}`;
+        hintText += `)`;
+
+        // 4. 彈出視窗：要求玩家輸入計算結果，算對才能繼續
+        const { value: userCalc } = await Swal.fire({
+            title: `${data.title} 事件揭曉`,
+            html: `${eventText}<br><br><b>請結算您目前的「手頭現金餘額」：</b><br><span style="font-size:13px; color:#888;">${hintText}</span>`,
+            icon: 'info',
+            input: 'number',
+            inputPlaceholder: '請輸入計算後的現金餘額',
+            allowOutsideClick: false, // 禁止點擊視窗外部關閉
+            allowEscapeKey: false,    // 禁止按 ESC 鍵關閉
+            confirmButtonText: '確認送出',
+            preConfirm: (value) => {
+                if (!value || parseInt(value) !== correctCashAfterEvent) {
+                    Swal.showValidationMessage(`❌ 計算錯誤！請再仔細算一次。`);
+                    return false; 
+                }
+                return value;
+            }
+        });
+
+        // 5. 玩家輸入正確後，才真正更新系統數值並進入下一階段
+        if (userCalc) {
+            state.cash = correctCashAfterEvent; 
+            
+            state.rate = data.rate;
+            let open = state.price;
+            state.price = Math.round(open * data.stock);
+            
+            klineData.push({ x: `${state.round}月`, y: [open, state.price+15, state.price-15, state.price] });
+            chart.updateSeries([{ data: klineData }]);
+
+            updateUI(); 
+
+            document.getElementById('alloc-panel').style.display = 'none';
+            document.getElementById('dice-panel').style.display = 'block';
+
+            if (state.cash < 1000) {
+                Swal.fire('⚠️ 資金警告', '您的現金即將見底，請考慮在下方「資金調度區」變現以應付月底開銷！', 'warning');
+            }
+        }
+    }
+
+    function withdrawBank() {
+        const withdrawAmt = parseInt(document.getElementById('in-withdraw').value) || 0;
+        if (withdrawAmt <= 0) return;
+        if (withdrawAmt > state.bank) return Swal.fire('錯誤', '您的存款餘額不足！', 'error');
+        
+        state.bank -= withdrawAmt;
+        state.cash += (withdrawAmt - 10); 
+        document.getElementById('in-withdraw').value = 0;
+        updateUI();
+        Swal.fire('提款成功', `成功提款，扣除手續費 $10，實得現金 $${(withdrawAmt - 10).toLocaleString()}！`, 'success');
+    }
+
+    function sellStock() {
+        const sellAmt = parseInt(document.getElementById('in-sell').value) || 0;
+        if (sellAmt <= 0) return;
+        if (sellAmt > state.shares) return Swal.fire('錯誤', '您的持股數量不足！', 'error');
+        
+        state.shares -= sellAmt;
+        const revenue = (sellAmt * state.price) - 20; 
+        state.cash += revenue;
+        document.getElementById('in-sell').value = 0;
+        updateUI();
+        Swal.fire('賣出成功', `成功賣出 ${sellAmt} 股，扣除手續費 $20，實得現金 $${revenue.toLocaleString()}！`, 'success');
+    }
+
+    function rollDice() {
+        const btn = document.getElementById('btn-roll');
+        btn.disabled = true;
+        let cnt = 0;
+        const faces = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+        
+        const timer = setInterval(() => {
+            document.getElementById('ui-dice').innerText = faces[Math.floor(Math.random()*6)];
+            if (++cnt > 15) {
+                clearInterval(timer);
+                const pt = Math.floor(Math.random()*6)+1;
+                document.getElementById('ui-dice').innerText = faces[pt-1];
+                
+                const mult = gameRounds[state.round-1].mult;
+                const cost = pt * mult;
+                state.cash -= cost;
+                
+                const interest = Math.round(state.bank * state.rate);
+                state.bank += interest;
+
+                document.getElementById('dice-res').innerHTML = `本月生活支出：<span style="color:#f44336;">-$${cost}</span>`;
+                
+                if (state.cash < 0 && state.bank <= 0 && state.shares <= 0) {
+                    Swal.fire('💸 破產', '現金為負且無資產，遊戲結束。', 'error').then(()=>location.reload());
+                    return;
+                }
+                
+                document.querySelector('.liquidation-box').style.display = 'none'; 
+                showLedger();
+            }
+        }, 60);
+    }
+
+    function showLedger() {
+        state.correctAssets = Math.round(state.cash + state.bank + (state.shares * state.price));
+        document.getElementById('led-cash').innerText = `$${Math.round(state.cash).toLocaleString()}`;
+        document.getElementById('led-bank').innerText = `$${Math.round(state.bank).toLocaleString()}`;
+        document.getElementById('led-shares').innerText = `${state.shares} 股`;
+        document.getElementById('led-price').innerText = `$${Math.round(state.price).toLocaleString()}`;
+        document.getElementById('verify-panel').style.display = 'block';
+    }
+
+    async function verifyLedger() {
+        const userVal = parseInt(document.getElementById('in-verify').value);
+        if (userVal === state.correctAssets) {
+            document.getElementById('ui-total').innerText = `$${state.correctAssets.toLocaleString()}`;
+            document.getElementById('ui-total').classList.remove('secret');
+            document.getElementById('btn-check').style.display = 'none';
+            document.getElementById('btn-next').style.display = 'block';
+            Swal.fire('帳目正確！', '理財第一步就是搞清楚自己的資產。', 'success');
+
+            state.total = state.correctAssets;
+            await syncData();
+
+            state.history.push({
+                m: state.round, cash: state.cash, bank: state.bank,
+                shares: state.shares, total: state.correctAssets
+            });
+        } else {
+            Swal.fire('帳目不符', '計算錯誤，公式：現金 + 存款 + (持股 × 股價)', 'error');
+        }
+    }
+
+    async function nextRound() {
+        if (state.round >= 5) {
+            let tableHTML = `<table class="summary-table">
+                <tr><th>月份</th><th>現金</th><th>存款</th><th>股數</th><th>總資產</th></tr>`;
+            state.history.forEach(h => {
+                tableHTML += `<tr><td>${h.m}月</td><td>$${Math.round(h.cash).toLocaleString()}</td>
+                    <td>$${Math.round(h.bank).toLocaleString()}</td><td>${h.shares}股</td>
+                    <td class="highlight-total">$${h.total.toLocaleString()}</td></tr>`;
+            });
+            tableHTML += `</table>`;
+
+            Swal.fire({
+                title: '🎓 遊戲破關！財務總結', html: tableHTML, width: 650, icon: 'success'
+            }).then(() => location.reload());
+            return;
+        }
+
+        state.round++;
+        state.cash += 20000; 
+        
+        state.total = Math.round(state.cash + state.bank + (state.shares * state.price));
+        await syncData();
+        
+        document.getElementById('in-bank').value = 0;
+        document.getElementById('in-stock').value = 0;
+        document.getElementById('in-withdraw').value = 0;
+        document.getElementById('in-sell').value = 0;
+        document.getElementById('in-verify').value = '';
+        document.getElementById('dice-res').innerText = '';
+        document.getElementById('ui-dice').innerText = '🎲';
+        document.getElementById('btn-roll').disabled = false;
+        document.getElementById('btn-check').style.display = 'block';
+        document.getElementById('btn-next').style.display = 'none';
+        document.querySelector('.liquidation-box').style.display = 'block';
+        
+        document.getElementById('verify-panel').style.display = 'none';
+        document.getElementById('dice-panel').style.display = 'none';
+        document.getElementById('alloc-panel').style.display = 'block';
+
+        updateUI();
+    }
+</script>
+</body>
+</html>
